@@ -13,6 +13,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import io.netty.buffer.Unpooled;
 
 import java.util.function.BiConsumer;
 
@@ -69,7 +70,23 @@ public final class FabricServerNetworkBridge implements ModNetwork.FabricSender 
         public void receive(MinecraftServer server, ServerPlayer player,
                             ServerGamePacketListenerImpl handler,
                             FriendlyByteBuf buf, PacketSender responseSender) {
-            body.accept(buf, player);
+            // Fabric 的 PlayChannelHandler 运行于 Netty 网络线程,而全部业务处理器
+            // 都会读写 SessionManager / GameSession / 世界与方块实体,必须在主线程执行。
+            // buf 在 receive 返回后即被 Netty 释放,不能直接闭包装;先复制字节,
+            // 再切回主线程解码执行,并兜底异常避免畸形包刷爆网络管线。
+            final byte[] payload = new byte[buf.readableBytes()];
+            buf.readBytes(payload);
+            server.execute(() -> {
+                FriendlyByteBuf copy = new FriendlyByteBuf(Unpooled.wrappedBuffer(payload));
+                try {
+                    body.accept(copy, player);
+                } catch (Throwable t) {
+                    QishengChessFabric.LOGGER.warn("[" + com.qisheng.chess.QishengChess.MOD_ID
+                            + "] C2S handler failed for " + player.getGameProfile().getName() + ": " + t, t);
+                } finally {
+                    copy.release();
+                }
+            });
         }
     }
 

@@ -12,8 +12,8 @@ Minecraft 1.20.1 的**棋类 PVP 模组**(Fabric)。放下一张棋盘方块,右
 全部由**服务端权威**裁判。
 
 - 模组 ID:`qisheng_chess`
-- 方块:`qisheng_chess:cchess`(中国象棋)/ `qisheng_chess:gomoku`(五子棋)/ `qisheng_chess:go9`(围棋 9 路)/ `qisheng_chess:go19`(围棋 19 路)
-- 当前版本:`0.4.5`
+- 方块:`qisheng_chess:cchess`(中国象棋)/ `qisheng_chess:gomoku`(五子棋)/ `qisheng_chess:go9`(围棋 9 路)/ `qisheng_chess:go19`(围棋 19 路);国际象棋为引擎内建变体
+- 当前版本:`0.4.22`
 - 平台:**仅 Fabric**。NeoForge 模块已于 v0.1.2 移除(它此前处于半删除状态,源码语法都不完整)。
 
 ---
@@ -25,7 +25,7 @@ Minecraft 1.20.1 的**棋类 PVP 模组**(Fabric)。放下一张棋盘方块,右
 | Minecraft | 1.20.1 |
 | Fabric Loader | ≥ 0.14.21 |
 | Fabric API | 0.92.1+1.20.1 |
-| Architectury API | 9.2.14 |
+| Architectury API | 不需要（v0.4.22 起移除运行时依赖） |
 | Java(编译目标) | **17** |
 | Java(启动 Gradle 的 `JAVA_HOME`) | **必须是 17**,不能是 25(见下) |
 | Java(Gradle daemon) | **25**,由仓库自动 fork |

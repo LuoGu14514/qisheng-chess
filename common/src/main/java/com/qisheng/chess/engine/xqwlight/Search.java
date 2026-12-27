@@ -105,29 +105,32 @@ public class Search {
             return -MATE_VALUE;
         }
         mv[0] = hash.mv;
+        // C6: 原版 C 是结构体值拷贝,Java 中 hash 是 hashTable[] 的对象引用。
+        // 距离修正只能作用于局部值,否则会永久篡改置换表项,使 AI 漏杀/错杀。
+        int vl = hash.vl;
         boolean mate = false;
-        if (hash.vl > WIN_VALUE) {
-            if (hash.vl <= BAN_VALUE) {
+        if (vl > WIN_VALUE) {
+            if (vl <= BAN_VALUE) {
                 return -MATE_VALUE;
             }
-            hash.vl -= (short) pos.distance;
+            vl -= pos.distance;
             mate = true;
-        } else if (hash.vl < -WIN_VALUE) {
-            if (hash.vl >= -BAN_VALUE) {
+        } else if (vl < -WIN_VALUE) {
+            if (vl >= -BAN_VALUE) {
                 return -MATE_VALUE;
             }
-            hash.vl += (short) pos.distance;
+            vl += pos.distance;
             mate = true;
-        } else if (hash.vl == pos.drawValue()) {
+        } else if (vl == pos.drawValue()) {
             return -MATE_VALUE;
         }
         if (hash.depth >= depth || mate) {
             if (hash.flag == HASH_BETA) {
-                return (hash.vl >= vlBeta ? hash.vl : -MATE_VALUE);
+                return (vl >= vlBeta ? vl : -MATE_VALUE);
             } else if (hash.flag == HASH_ALPHA) {
-                return (hash.vl <= vlAlpha ? hash.vl : -MATE_VALUE);
+                return (vl <= vlAlpha ? vl : -MATE_VALUE);
             }
-            return hash.vl;
+            return vl;
         }
         return -MATE_VALUE;
     }

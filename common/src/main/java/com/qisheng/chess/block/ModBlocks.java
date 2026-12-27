@@ -1,14 +1,13 @@
 package com.qisheng.chess.block;
 
 import com.qisheng.chess.QishengChess;
-import dev.architectury.registry.registries.DeferredRegister;
-import dev.architectury.registry.registries.RegistrySupplier;
-import net.minecraft.core.registries.Registries;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.Block;
 
 /**
- * 方块注册中心(Architectury API)
- * Fabric + NeoForge 都通过同一套 API 注册
+ * 棋盘方块注册中心（1.20.1 原生 {@link Registry}）。
  *
  * <p>v0.4 新增三个棋盘方块:
  * <ul>
@@ -20,20 +19,33 @@ import net.minecraft.world.level.block.Block;
  * <p>四种棋盘共用同一个 {@code BlockEntityType}(见
  * {@link com.qisheng.chess.tileentity.ModBlockEntities}),棋种在
  * 各方块自己的 {@code getVariantId()} 处决定。
+ *
+ * <p><b>v0.4.22 起不再依赖 Architectury</b>:直接用 vanilla
+ * {@link Registry#register} 注册,避免纯净 1.20.1 Fabric 服务端因未安装
+ * Architectury API 而拒绝加载本模组。
  */
-public class ModBlocks {
-    public static final DeferredRegister<Block> BLOCKS =
-            DeferredRegister.create(QishengChess.MOD_ID, Registries.BLOCK);
+public final class ModBlocks {
+    private ModBlocks() {}
 
-    public static final RegistrySupplier<Block> CCHESS = BLOCKS.register("cchess", () ->
-            new CChessBoardBlock(AbstractChessBoardBlock.xiangqiProperties()));
+    public static Block CCHESS;
+    public static Block GOMOKU;
+    public static Block GO9;
+    public static Block GO19;
 
-    public static final RegistrySupplier<Block> GOMOKU = BLOCKS.register("gomoku", () ->
-            new GomokuBoardBlock(AbstractChessBoardBlock.gomokuProperties()));
+    /** 按依赖顺序由 {@link com.qisheng.chess.ModRegistry#init()} 调用。 */
+    public static void register() {
+        CCHESS = register("cchess",
+                new CChessBoardBlock(AbstractChessBoardBlock.xiangqiProperties()));
+        GOMOKU = register("gomoku",
+                new GomokuBoardBlock(AbstractChessBoardBlock.gomokuProperties()));
+        GO9 = register("go9",
+                new GoBoard9Block(AbstractChessBoardBlock.goProperties()));
+        GO19 = register("go19",
+                new GoBoard19Block(AbstractChessBoardBlock.goProperties()));
+    }
 
-    public static final RegistrySupplier<Block> GO9 = BLOCKS.register("go9", () ->
-            new GoBoard9Block(AbstractChessBoardBlock.goProperties()));
-
-    public static final RegistrySupplier<Block> GO19 = BLOCKS.register("go19", () ->
-            new GoBoard19Block(AbstractChessBoardBlock.goProperties()));
+    private static <T extends Block> T register(String id, T block) {
+        return Registry.register(BuiltInRegistries.BLOCK,
+                new ResourceLocation(QishengChess.MOD_ID, id), block);
+    }
 }

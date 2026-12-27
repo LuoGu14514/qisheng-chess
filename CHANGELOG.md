@@ -5,6 +5,46 @@
 
 ---
 
+## [0.4.22] — 移除 Architectury 运行时依赖 + 修复代码审查全部 9 项 CRITICAL
+
+面向纯净 1.20.1 Fabric 服务端（未安装 Architectury API）的兼容性修复，以及 `CODE_REVIEW.md` 全量审查的 P0/P1 问题闭环。
+
+### 兼容性：移除 Architectury 运行时依赖
+
+旧版 `fabric.mod.json` 声明 `"architectury": ">=9.0.0"`，纯净 1.20.1 Fabric 服务端未装 Architectury API 时 Fabric Loader 直接拒绝加载；旧 jar 另有 7 个 class 含 `dev/architectury` 运行时引用。
+
+- `ModBlocks` / `ModItems` / `ModBlockEntities` / `ModCreativeTabs`：由 `DeferredRegister` / `CreativeTabRegistry` 改为 vanilla `Registry.register`；创造栏用 `CreativeModeTab.builder(Row.TOP, 0)`。
+- `ModRegistry.init()` 按依赖顺序直调四者；`CChessTileEntity` 改直接字段访问。
+- `fabric.mod.json` 的 `depends` 仅保留 `fabricloader` / `minecraft` / `java` / `fabric-api`。
+- `common/build.gradle`、`fabric/build.gradle` 保留 Architectury 编译期依赖（Architectury Loom 会把 `Injected*Extension` 注入映射后 MC 基类，编译期必需，发布 jar 无此引用）。
+
+### CRITICAL 修复（C1–C9）
+
+- **C1 线程模型**：`FabricServerNetworkBridge.C2SHandler.receive` 先将 `buf` 复制为字节数组，再 `server.execute` 切回主线程解码执行全部 C2S 业务，并兜底异常，消除 Netty 网络线程与主线程 tick 的数据竞争。
+- **C2 非象棋断线 NPE**：`PlayerDisconnectHandler` 改用 `variant.initialState()` 复位并清 `lastMove*`，`evictPlayer` 与广播移入 `finally` 保证必达。
+- **C3 非象棋加入 NPE**：`BoardMessages.sendTo` 对非 `Position` 变种回退为变体 FEN，避免 `boardToAscii(null)` 中断同步与存档。
+- **C4 自然限着**：`CChessUtil.reachMoveLimit` 由 `moveNum > 60` 改 `> 120`（`moveNum` 为半回合数，60 回合 = 120 ply）。
+- **C5 长将判负**：新增 `CChessUtil.perpetualCheckLoser`，按 `repStatus(3)` 位标志区分长将判负与三次重复判和；`GameSession.checkGameOver` 优先判长将。
+- **C6 置换表污染**：`Search.probeHash` 将距离修正改为局部 `int vl`，不再原地改写 `hashTable` 项。
+- **C7 / C8 国际象棋 GUI**：为方格类棋种引入独立几何（布局 `cols*cell`、中心 `cell/2`、命中 `floor`、整格选中/上一步高亮）；`drawSelection` 改为用 `BoardVariant.fileOf/rankOf` 解码，不再硬编码象棋 256 坐标。
+- **C9 `/qisheng reset` 权限**：仅对局参与者或 OP 可重置，旁观者无权踢出双方；补清 `lastMove*`。
+
+### 高收益 WARN 与文档
+
+- `XiangqiVariant.pieceFenChar` 复用 `Position.FEN_PIECE` 权威映射（修复错位一位且漏「兵」）。
+- `GameSession.spectators` 改 `ConcurrentHashMap.newKeySet()`，`getSpectators()` 返回 `Set.copyOf`。
+- 中英双语补齐 13 个缺失 i18n key（含新增 `qisheng.chess.cmd.no_permission`）。
+- 同步 `README.md` 版本与依赖说明；新增 `CODE_REVIEW.md` 全量审查报告。
+
+### 验证
+
+- 两套 classpath（纯 Fabric 映射 jar / Loom 注入版）`javac` 严格编译通过，`dev/architectury` 引用 0。
+- `qisheng_chess-fabric-0.4.22.jar`：115 class，零 `dev/architectury` 引用，`depends` 无 architectury。
+- 纯 Fabric classpath 下 153 个 JUnit 测试全部通过。
+- 真实启动验证：纯净 1.20.1 Fabric 服务端（仅 Fabric API + 0.4.22，无 Architectury）`Done`，无依赖拒绝或 `NoClassDefFoundError`。
+
+---
+
 ## [0.4.6] — 用 Fabric API 直接注册网络包（绕开 `Architectury NetworkManager` 签名冲突）
 
 服务端（PCL2 + Fabric Loader 0.19.3 + Architectury 9.2.14 + 286 mods）实测启动崩溃：日志里抛出 `java.lang.NoSuchMethodError: 'void dev.architectury.networking.fabric.NetworkManagerImpl.registerS2CReceiver(class_2960, List, NetworkReceiver)'`，定位在 `ModNetwork.register(ModNetwork.java:63)`。

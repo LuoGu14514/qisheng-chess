@@ -142,20 +142,12 @@ public final class XiangqiVariant implements BoardVariant {
         if (!(state instanceof Position pos)) return '.';
         byte pc = ChineseChessEngine.pieceAt(pos, sq);
         if (pc == 0) return '.';
-        // base type letters: lowercase = black, uppercase = red.
-        // xqwlight piece code = base in low 3 bits, side in bits 3-4. We map
-        // each base to its display letter directly without going through
-        // ChineseChessEngine.PIECE_LETTERS (which is private).
-        char base = switch (pc & 7) {
-            case 1 -> 'k'; // 将/帅
-            case 2 -> 'a'; // 士/仕
-            case 3 -> 'b'; // 象/相
-            case 4 -> 'n'; // 马
-            case 5 -> 'r'; // 车
-            case 6 -> 'c'; // 炮
-            default -> '.';
-        };
-        return CChessUtil.isRed(pc) ? Character.toUpperCase(base) : base;
+        // W12: 直接复用 xqwlight 的 FEN_PIECE 权威映射(8..15 红 KABNRCP,
+        // 16..23 黑 kabnrcp)。此前按 (pc & 7) 从 1 起枚举整体错位一位且漏「兵」。
+        int idx = pc & 0xFF;
+        if (idx >= Position.FEN_PIECE.length()) return '.';
+        char ch = Position.FEN_PIECE.charAt(idx);
+        return ch == ' ' ? '.' : ch;
     }
 
     @Override public int legalDestsBitmapSize() {

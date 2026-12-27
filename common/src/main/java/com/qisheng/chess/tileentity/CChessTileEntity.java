@@ -39,7 +39,7 @@ public class CChessTileEntity extends BlockEntity {
     private GameSession restored = null;
 
     public CChessTileEntity(BlockPos pos, BlockState state) {
-        super(ModBlockEntities.CCHESS.get(), pos, state);
+        super(ModBlockEntities.CCHESS, pos, state);
     }
 
     /**

@@ -192,6 +192,7 @@ public class ModCommands {
 
         // 优先重置"自己坐着的那一局";否则(旁观者/管理员)需要权限。
         BoardKey key = sm.getPlayerGame(player.getUUID());
+        boolean seated = key != null;
         if (key == null) {
             key = sm.getPlayerSpectating(player.getUUID());
             if (key == null) {
@@ -202,6 +203,11 @@ public class ModCommands {
         GameSession session = sm.get(key);
         if (session == null) {
             ctx.getSource().sendFailure(Component.translatable("qisheng.chess.cmd.session_gone"));
+            return 0;
+        }
+        // C9: 只有对局参与者或 OP 可重置;否则任意旁观者可踢出双方造成 DoS。
+        if (!seated && !ctx.getSource().hasPermission(OP_LEVEL)) {
+            ctx.getSource().sendFailure(Component.translatable("qisheng.chess.cmd.no_permission"));
             return 0;
         }
         ServerLevel level = SessionManager.resolve(player.getServer(), key, player.serverLevel());
@@ -216,6 +222,8 @@ public class ModCommands {
         session.setState(GameState.WAITING);
         session.setResult(GameResult.ONGOING);
         session.setSelectPoint(-1);
+        session.setLastMoveSource(-1);
+        session.setLastMoveDest(-1);
         session.setRedPlayer(null);
         session.setBlackPlayer(null);
 

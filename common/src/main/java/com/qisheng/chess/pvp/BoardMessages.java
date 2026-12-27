@@ -1,5 +1,6 @@
 package com.qisheng.chess.pvp;
 
+import com.qisheng.chess.engine.xqwlight.Position;
 import com.qisheng.chess.util.CChessUtil;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -23,8 +24,13 @@ public final class BoardMessages {
     public static void sendTo(ServerPlayer player, GameSession session) {
         if (player == null || session == null) return;
         // ASCII dump stays on chat — multi-line, debug-friendly, useful
-        // without the GUI.
-        player.sendSystemMessage(Component.literal(CChessUtil.boardToAscii(session.getChessData())));
+        // without the GUI. C3: boardToAscii 只接受中国象棋 Position;
+        // 其余变种回退为变体 FEN,避免加入时 NPE 中断同步与存档。
+        Position p = session.getChessData();
+        String dump = p != null
+                ? CChessUtil.boardToAscii(p)
+                : session.getVariant().toFen(session.getBoardState());
+        player.sendSystemMessage(Component.literal(dump));
         int role = session.getPlayerRole(player.getUUID());
         Component turn = Component.translatable(session.getSdPlayer() == 0
                 ? "qisheng.chess.role.red" : "qisheng.chess.role.black");

@@ -16,9 +16,9 @@ import com.qisheng.chess.network.SwitchPackets;
 import com.qisheng.chess.util.CChessUtil;
 import net.minecraft.nbt.CompoundTag;
 
-import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * 一局棋的状态机
@@ -58,7 +58,7 @@ public class GameSession {
     private UUID redPlayer = null;
     private UUID blackPlayer = null;
 
-    private final Set<UUID> spectators = new HashSet<>();
+    private final Set<UUID> spectators = ConcurrentHashMap.newKeySet();
 
     private int sdPlayer = 0;
     private int selectPoint = -1;
@@ -206,7 +206,7 @@ public class GameSession {
     public boolean isSpectator(UUID id) { return spectators.contains(id); }
     public boolean addSpectator(UUID id) { return spectators.add(id); }
     public boolean removeSpectator(UUID id) { return spectators.remove(id); }
-    public Set<UUID> getSpectators() { return spectators; }
+    public Set<UUID> getSpectators() { return Set.copyOf(spectators); }
 
     public int getSelectPoint() { return selectPoint; }
     public void setSelectPoint(int p) { this.selectPoint = p; }
@@ -276,6 +276,9 @@ public class GameSession {
         //     material, and 50-move rule all live inside
         //     InternationalChessVariant.isStalemate() — no separate branch.
         if (v instanceof XiangqiVariant && state instanceof Position p) {
+            // C5: 长将方判负优先于三次重复判和,不可把 repStatus 的位标志折叠成布尔。
+            int perpLoser = CChessUtil.perpetualCheckLoser(p);
+            if (perpLoser >= 0) return perpLoser == 0 ? GameResult.BLACK_WIN : GameResult.RED_WIN;
             if (CChessUtil.isRepeat(p)) return GameResult.DRAW;
             if (CChessUtil.reachMoveLimit(p)) return GameResult.DRAW;
         }

@@ -9,22 +9,30 @@ import net.minecraft.network.FriendlyByteBuf;
 /**
  * S2C 棋盘状态同步(服务端广播给两个玩家 + 旁观者)
  *
- * <p>协议:
- * <ul>
- *   <li>buf[0-7]    = pos (BlockPos)</li>
- *   <li>buf[8-N]    = FEN (UTF-8 string,长度字节)</li>
- *   <li>buf[N+1]    = sdPlayer (0=红方回合,1=黑方)</li>
- *   <li>buf[N+2]    = state ordinal (0=WAITING 1=PLAYING 2=FINISHED)</li>
- *   <li>buf[N+3..4] = selectPoint (short, -1 表示未选子)</li>
- *   <li>buf[N+5]    = {@code hasDests} byte (0/1)。仅当 selectedSq 为 sdPlayer
- *       自方棋子且对局未结束时，服务端才会跟一段位图</li>
- *   <li>buf[N+6..]（可选）合法落点位图，每字节低位先行 (xiangqi = 32 bytes,
- *       international = 8 bytes)。客户端可直接用，不必再调 {@code canMove}</li>
- *   <li>buf末尾-4..-1 = lastMoveSource + lastMoveDest (两个 short，-1 表示无)</li>
- *   <li>buf末尾变长 = variantId (UTF-8 string)。{@code "xiangqi"} 或
- *       {@code "international"}。旧 v0.6 客户端无此字段 → 读完后会抛
- *       EOFException，此时调用方应回落到 xiangqi（v0.3.1 的兼容契约）</li>
- * </ul>
+ * <p>协议 (字段顺序固定,客户端与服务端必须保持一致):
+ * <ol>
+ *   <li>{@code pos}            (BlockPos, 8 bytes)</li>
+ *   <li>{@code fen}            (UTF-8 string)</li>
+ *   <li>{@code variantId}      (UTF-8 string) — right after FEN, so the
+ *       bitmap-size resolver can see it before reading the optional
+ *       legal-dests bitmap. One of {@code "xiangqi"}, {@code "international"},
+ *       {@code "gomoku"}, {@code "go9"}, {@code "go19"}.</li>
+ *   <li>{@code sdPlayer}       (byte, 0 = 红方回合,1 = 黑方)</li>
+ *   <li>{@code stateOrd}       (byte, 0 = WAITING 1 = PLAYING 2 = FINISHED)</li>
+ *   <li>{@code selectPoint}    (short, -1 表示未选子)</li>
+ *   <li>{@code hasDests}       (boolean) — 仅当 selectedSq 为 sdPlayer
+ *       自方棋子且对局未结束时,服务端才会跟一段位图</li>
+ *   <li>可选: 合法落点位图 (低位先行;xiangqi = 32 bytes, international = 8,
+ *       gomoku = 29, go9 = 11, go19 = 45). 长度由 variantId 解析后从
+ *       {@link com.qisheng.chess.engine.BoardVariant#totalSquares()} 得到</li>
+ *   <li>{@code lastMoveSource} (short, -1 表示无)</li>
+ *   <li>{@code lastMoveDest}   (short, -1 表示无)</li>
+ * </ol>
+ *
+ * <p>变种在 FEN 之后立即出现这一点是历史决定:旧版 v0.6/v0.3.1 客户端没有
+ * variantId 字段,新客户端兼容它们时应当在读到 FEN 之后遇到 EOFException /
+ * 截断 — 旧字段根本不会再有 variantId 二进制表示。具体兼容契约在
+ * {@code GameBroadcaster.broadcastSync} 的注释里。
  *
  * <p>客户端收到后:
  * <ul>

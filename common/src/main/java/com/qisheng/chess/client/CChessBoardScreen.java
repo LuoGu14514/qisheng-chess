@@ -145,9 +145,12 @@ public class CChessBoardScreen extends Screen {
      * Placement-only preview square for gomoku/go: first click on an empty
      * square sets this to show where the next stone would land; second click
      * on the same square confirms and sends {@code ACTION_PLACE}. Clicking
-     * elsewhere moves the preview; clicking an occupied square clears it.
-     * Cleared on every {@code applySync} so the preview cannot linger past
-     * the board state it was generated for. {@code -1} = no preview.
+     * a different empty square moves the preview to the new spot. Clicking
+     * an occupied square is a no-op (the preview stays where it was — v0.4.18
+     * removed the cancel-on-occupied behaviour because it was visually
+     * confusing). Cleared on every {@code applySync} so the preview cannot
+     * linger past the board state it was generated for. {@code -1} = no
+     * preview.
      */
     private int previewSquare = -1;
     /**
@@ -487,6 +490,14 @@ public class CChessBoardScreen extends Screen {
     public void removed() {
         popups.clear();
         actionPopup.clear();
+        // Belt-and-braces reset of transient board-state fields. Today every
+        // CChessBoardScreen is a fresh instance per right-click (the field
+        // initialiser handles the cross-screen leak), but reset = nothing if a
+        // future refactor caches / reuses screen instances.
+        this.previewSquare = -1;
+        this.lastMoveSrc = -1;
+        this.lastMoveDst = -1;
+        this.selectedSq = -1;
         super.removed();
     }
 
@@ -512,8 +523,11 @@ public class CChessBoardScreen extends Screen {
         // 变种可走（v0.4）：棋盘格数来自 variant.boardFiles/Ranks，不再写死 9×10
         int variantCols = cols();
         int variantRows = rows();
-        int rawCell = Math.min(boardAreaW / Math.max(1, variantCols - 1),
-                               boardAreaH / Math.max(1, variantRows - 1));
+        // C7: 方格类棋种(国际象棋)按格子数而非交点数布局,棋盘宽高 = cols*cell。
+        boolean squareGrid = isSquareGrid();
+        int gridCols = Math.max(1, variantCols - (squareGrid ? 0 : 1));
+        int gridRows = Math.max(1, variantRows - (squareGrid ? 0 : 1));
+        int rawCell = Math.min(boardAreaW / gridCols, boardAreaH / gridRows);
         // 棋盘越大 → cell 越小 (用户实测反馈 m05873):
         //   go19 (19) → 24, gomoku (15) → 32, go9/xiangqi (9) → 48, 国际 (8) → 56
         int cellCap;
@@ -522,8 +536,8 @@ public class CChessBoardScreen extends Screen {
         else if (variantCols >= 9)  cellCap = 48;
         else                        cellCap = CELL_MAX;
         this.cell   = Math.max(CELL_MIN, Math.min(cellCap, rawCell));
-        this.boardW = Math.max(0, (variantCols - 1) * this.cell);
-        this.boardH = Math.max(0, (variantRows - 1) * this.cell);
+        this.boardW = squareGrid ? variantCols * this.cell : Math.max(0, (variantCols - 1) * this.cell);
+        this.boardH = squareGrid ? variantRows * this.cell : Math.max(0, (variantRows - 1) * this.cell);
 
         int boardAreaX = LEFT_W + PADDING;
         int boardAreaY = TITLE_H + PADDING;
@@ -1065,8 +1079,8 @@ public class CChessBoardScreen extends Screen {
      * unambiguous to the player even before the first stone is placed.
      */
     private void drawIntersectionDots(GuiGraphics gfx, int cMax, int rMax) {
+        if (cell <= 0) return;
         int dotR = Math.max(1, cell / 28);
-        if (dotR < 1) return;
         int col = COL_GRID;
         for (int r = 0; r < rMax; r++) {
             for (int c = 0; c < cMax; c++) {
@@ -1083,7 +1097,8 @@ public class CChessBoardScreen extends Screen {
     private void drawStarPoints(GuiGraphics gfx, int cMax, int rMax) {
         int[][] hoshi;
         if (cMax == 9 && rMax == 9) {
-            hoshi = new int[][]{{4, 4}};
+            // Canonical 9×9 hoshi: four corner-side points plus the tengen.
+            hoshi = new int[][]{{2, 2}, {2, 6}, {4, 4}, {6, 2}, {6, 6}};
         } else if (cMax == 19 && rMax == 19) {
             hoshi = new int[][]{{3, 3}, {3, 9}, {3, 15},
                                 {9, 3}, {9, 9}, {9, 15},
@@ -1145,7 +1160,7 @@ public class CChessBoardScreen extends Screen {
     }
 
     private void drawPlacementLastMoveSquare(GuiGraphics gfx, int sq) {
-        if (sq < 0 || sq >= variant().totalSquares()) return;
+        if (sq == PASS_SQ || sq >= variant().totalSquares()) return;
         int file = variant().fileOf(sq);
         int rank = variant().rankOf(sq);
         if (file < 0 || file >= cols() || rank < 0 || rank >= rows()) return;
@@ -1330,11 +1345,13 @@ public class CChessBoardScreen extends Screen {
     }
 
     private void drawSelection(GuiGraphics gfx, int sq) {
-        int sf = (sq & 0xF) - Position.FILE_LEFT;
-        int sr = ((sq >> 4) & 0xF) - Position.RANK_TOP;
-        if (sf < 0 || sf >= COLS || sr < 0 || sr >= ROWS) return;
-        int pad = Math.max(3, cell / 12);
-        int r = Math.max(10, cell / 2) + pad;
+        // C8: 用变体解码 (file, rank),不再硬编码象棋 256 坐标。
+        BoardVariant v = variant();
+        if (!v.isValidSquare(sq)) return;
+        int sf = v.fileOf(sq);
+        int sr = v.rankOf(sq);
+        if (sf < 0 || sf >= cols() || sr < 0 || sr >= rows()) return;
+        int r = isSquareGrid() ? cell / 2 : Math.max(10, cell / 2) + Math.max(3, cell / 12);
         int cx = viewCX(sf), cy = viewCY(sr);
         drawRectOutline(gfx, cx - r, cy - r, 2 * r, 2 * r, COL_SEL_BORDER, 3);
     }
@@ -1353,14 +1370,13 @@ public class CChessBoardScreen extends Screen {
     }
 
     private void drawLastMoveSquare(GuiGraphics gfx, int sq) {
-        if (sq < 0) return;
+        if (sq == PASS_SQ) return;
         BoardVariant v = variant();
         if (!v.isValidSquare(sq)) return;
         int sf = v.fileOf(sq);
         int sr = v.rankOf(sq);
         if (sf < 0 || sf >= cols() || sr < 0 || sr >= rows()) return;
-        int pad = Math.max(3, cell / 12);
-        int r = Math.max(10, cell / 2) + pad;
+        int r = isSquareGrid() ? cell / 2 : Math.max(10, cell / 2) + Math.max(3, cell / 12);
         int cx = viewCX(sf), cy = viewCY(sr);
         // fillArea(): same logic as drawRectOutline but with a tint that
         // reads as a translucent yellow square on top of the board bg.
@@ -1495,6 +1511,9 @@ public class CChessBoardScreen extends Screen {
         gfx.fill(x + w - thickness, y, x + w, y + h, color);
     }
 
+    /** 方格类棋种(国际象棋)以格子中心定位,其余以线交点定位。 */
+    private boolean isSquareGrid() { return "international".equals(this.variantId); }
+
     private int squareX(int file) { return boardX + file * cell; }
     private int squareY(int rank) { return boardY + rank * cell; }
 
@@ -1506,8 +1525,14 @@ public class CChessBoardScreen extends Screen {
         int rMax = rows();
         return boardFlipped ? (rMax - 1 - fenRank) : fenRank;
     }
-    private int viewCX(int fenFile) { return squareX(viewFile(fenFile)); }
-    private int viewCY(int fenRank) { return squareY(viewRank(fenRank)); }
+    private int viewCX(int fenFile) {
+        int vf = viewFile(fenFile);
+        return isSquareGrid() ? squareX(vf) + cell / 2 : squareX(vf);
+    }
+    private int viewCY(int fenRank) {
+        int vr = viewRank(fenRank);
+        return isSquareGrid() ? squareY(vr) + cell / 2 : squareY(vr);
+    }
     private int fenFileFromView(int viewFile) {
         int cMax = cols();
         return boardFlipped ? (cMax - 1 - viewFile) : viewFile;
@@ -1526,8 +1551,10 @@ public class CChessBoardScreen extends Screen {
         int dx = (int) Math.round(mouseX) - boardX;
         int dy = (int) Math.round(mouseY) - boardY;
         if (dx >= 0 && dx <= boardW && dy >= 0 && dy <= boardH) {
-            int viewFile = Math.round(dx / (float) cell);
-            int viewRank = Math.round(dy / (float) cell);
+            // C7: 方格类棋种按格子区间 floor 命中,交点类按最近交点 round 命中。
+            boolean squareGrid = isSquareGrid();
+            int viewFile = squareGrid ? dx / cell : Math.round(dx / (float) cell);
+            int viewRank = squareGrid ? dy / cell : Math.round(dy / (float) cell);
             int cMax = cols();
             int rMax = rows();
             if (viewFile >= 0 && viewFile < cMax && viewRank >= 0 && viewRank < rMax) {

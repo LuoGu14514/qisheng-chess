@@ -10,24 +10,24 @@ import com.qisheng.chess.tileentity.ModBlockEntities;
  *
  * 在 common 初始化时(fabric + neoforge 都调)调用 {@link #init()}
  *
- * 注册顺序(必须):
- *  1. ModBlocks (DeferredRegister)
- *  2. ModItems (DeferredRegister)
- *  3. ModBlockEntities (DeferredRegister)
- *  4. ModCreativeTabs (DeferredRegister) + populateTabs()
+ * 注册顺序(必须,存在依赖链):
+ *  1. ModBlocks      — 方块本体(1.20.1 原生 Registry)
+ *  2. ModItems       — BlockItem,依赖 ModBlocks
+ *  3. ModBlockEntities — 共享 BlockEntityType,依赖 ModBlocks
+ *  4. ModCreativeTabs  — 创造栏,依赖 ModItems
  *  5. ModNetwork — 注册拆到 fabric / fabric.client entrypoint 调用 registerServer/registerClient
- *  (走 Fabric API,与 Architectury 类路径无关,避免 286 mods shade 旧版 ARK 时的 NoSuchMethodError)
+ *  (走 Fabric API,与任何跨平台注册库类路径无关)
  *
- * 简化 MVP:统一调每个类的 register()
+ * <p>v0.4.22 起全部改走 vanilla {@code Registry.register},彻底移除
+ * Architectury 运行时依赖:纯净 1.20.1 Fabric 服务端只需 Fabric API 即可加载。
  */
 public final class ModRegistry {
     private ModRegistry() {}
 
     public static void init() {
-        ModBlocks.BLOCKS.register();
-        ModItems.ITEMS.register();
-        ModBlockEntities.TILE_ENTITIES.register();
-        ModCreativeTabs.TABS.register();
-        ModCreativeTabs.populateTabs();
+        ModBlocks.register();
+        ModItems.register();
+        ModBlockEntities.register();
+        ModCreativeTabs.register();
     }
 }

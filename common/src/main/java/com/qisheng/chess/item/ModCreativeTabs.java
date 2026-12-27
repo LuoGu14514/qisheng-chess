@@ -1,52 +1,42 @@
 package com.qisheng.chess.item;
 
 import com.qisheng.chess.QishengChess;
-import dev.architectury.registry.CreativeTabRegistry;
-import dev.architectury.registry.registries.DeferredRegister;
-import dev.architectury.registry.registries.RegistrySupplier;
-import net.minecraft.core.registries.Registries;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * Creative tab registration.
+ * 创造栏标签注册（1.20.1 原生 {@link Registry}）。
  *
- * Architectury's {@link CreativeTabRegistry} is platform-agnostic — same call
- * works for Fabric and NeoForge. The tab icon uses the chess board block item
- * itself so the tab name and the only item are visually consistent.
+ * <p>单一标签 {@code qisheng_chess},图标与内容均为四种棋盘方块物品。
+ * 1.20.1 的 {@link CreativeModeTab} 不再需要 {@code ResourceKey},
+ * 用 vanilla {@link CreativeModeTab#builder(CreativeModeTab.Row, int)} 即可,
+ * 与 Fabric API 的 {@code FabricItemGroup.builder()} 等价。
  *
- * Note: {@code CreativeModeTab.Builder} requires a {@link net.minecraft.resources.ResourceKey}
- * on 1.20.1; we let Architectury generate one from the supplied name.
+ * <p><b>v0.4.22 起不再依赖 Architectury</b>:直接用 vanilla
+ * {@link Registry#register} 注册。
  */
 public final class ModCreativeTabs {
     private ModCreativeTabs() {}
 
-    /** DeferredRegister is required by Architectury even for tabs. */
-    public static final DeferredRegister<CreativeModeTab> TABS =
-            DeferredRegister.create(QishengChess.MOD_ID, Registries.CREATIVE_MODE_TAB);
+    public static CreativeModeTab CCHESS_TAB;
 
-    /** Single tab: contains only the chess board item (MVP). */
-    public static final RegistrySupplier<CreativeModeTab> CCHESS_TAB = TABS.register(
-            "qisheng_chess",
-            () -> CreativeTabRegistry.create(
-                    Component.translatable("itemGroup." + QishengChess.MOD_ID),
-                    () -> new ItemStack(ModItems.CCHESS.get())
-            )
-    );
-
-    /**
-     * Append additional items to the tab. Called from {@code ModRegistry.init()}
-     * after both ITEMS and TABS have been registered.
-     *
-     * {@code appendStack} takes a {@code Supplier<ItemStack>}; we wrap the
-     * lazy {@code RegistrySupplier<Item>} so the item is resolved at the
-     * point of tab population, not at class-load time.
-     */
-    public static void populateTabs() {
-        CreativeTabRegistry.appendStack(CCHESS_TAB, () -> new ItemStack(ModItems.CCHESS.get()));
-        CreativeTabRegistry.appendStack(CCHESS_TAB, () -> new ItemStack(ModItems.GOMOKU.get()));
-        CreativeTabRegistry.appendStack(CCHESS_TAB, () -> new ItemStack(ModItems.GO9.get()));
-        CreativeTabRegistry.appendStack(CCHESS_TAB, () -> new ItemStack(ModItems.GO19.get()));
+    /** 必须在 {@link ModItems#register()} 之后调用。 */
+    public static void register() {
+        CCHESS_TAB = Registry.register(BuiltInRegistries.CREATIVE_MODE_TAB,
+                new ResourceLocation(QishengChess.MOD_ID, QishengChess.MOD_ID),
+                CreativeModeTab.builder(CreativeModeTab.Row.TOP, 0)
+                        .title(Component.translatable("itemGroup." + QishengChess.MOD_ID))
+                        .icon(() -> new ItemStack(ModItems.CCHESS))
+                        .displayItems((params, output) -> {
+                            output.accept(ModItems.CCHESS);
+                            output.accept(ModItems.GOMOKU);
+                            output.accept(ModItems.GO9);
+                            output.accept(ModItems.GO19);
+                        })
+                        .build());
     }
 }

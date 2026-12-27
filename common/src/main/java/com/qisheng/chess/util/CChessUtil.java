@@ -102,13 +102,26 @@ public final class CChessUtil {
         return (piece & 8) == 8;
     }
 
-    // 六十回自然限着
+    // 六十回合自然限着:moveNum 是半回合数(ply),每走一步 +1,故 60 回合 = 120 半回合。
     public static boolean reachMoveLimit(Position position) {
-        return position.moveNum > 60;
+        return position.moveNum > 120;
     }
 
-    // 三回合长打
+    // 三次重复判和(不含长将判负,长将由 perpetualCheckLoser 单独处理)。
     public static boolean isRepeat(Position position) {
         return position.repStatus(3) > 0;
+    }
+
+    /**
+     * 长将判负:repStatus(3) 的 bit1 表示当前走子方长将,bit2 表示对方长将。
+     * 返回应判负的座位号(0=红,1=黑),无长将判负或双方均长将时返回 -1。
+     */
+    public static int perpetualCheckLoser(Position position) {
+        int rep = position.repStatus(3);
+        boolean selfPerp = (rep & 2) != 0;
+        boolean oppPerp = (rep & 4) != 0;
+        if (selfPerp && !oppPerp) return position.sdPlayer;
+        if (oppPerp && !selfPerp) return 1 - position.sdPlayer;
+        return -1;
     }
 }

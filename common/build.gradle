@@ -4,5 +4,7 @@ architectury {
 
 dependencies {
     modImplementation "net.fabricmc:fabric-loader:$rootProject.fabric_loader_version"
+    // 编译期注入接口(Injected*Extension)由 Architectury Loom 需要;
+    // 源码与运行时产物已零引用 dev.architectury,fabric.mod.json 不再要求它。
     modImplementation "dev.architectury:architectury:$rootProject.architectury_api_version"
 }

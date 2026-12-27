@@ -149,5 +149,18 @@
   "qisheng.chess.variant.international": "International Chess",
   "qisheng.chess.variant.gomoku": "Gomoku",
   "qisheng.chess.variant.go9": "Go (9×9)",
-  "qisheng.chess.variant.go19": "Go (19×19)"
+  "qisheng.chess.variant.go19": "Go (19×19)",
+  "qisheng.chess.board.too_far": "Too far from the board; move closer and right-click",
+  "qisheng.chess.board.invalid": "Invalid board session",
+  "qisheng.chess.join.started": "Game started — you play %1$s",
+  "qisheng.chess.join.other_joined": "%1$s joined the game as %2$s",
+  "qisheng.chess.join.failed": "Failed to join the game",
+  "qisheng.chess.takeover.took_red": "Took over the vacant red seat",
+  "qisheng.chess.takeover.took_black": "Took over the vacant black seat",
+  "qisheng.chess.takeover.slot_open_red": "Red seat is vacant and available",
+  "qisheng.chess.takeover.slot_open_black": "Black seat is vacant and available",
+  "qisheng.chess.spectator.joined": "Now spectating",
+  "qisheng.chess.spectator.failed": "Failed to spectate",
+  "qisheng.chess.cmd.board.non_xiangqi": "Current board is %1$s; ASCII view supports Chinese Chess only",
+  "qisheng.chess.cmd.no_permission": "No permission (must be a player in this game or an operator)"
 }

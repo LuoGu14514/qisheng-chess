@@ -2,12 +2,13 @@ package com.qisheng.chess.tileentity;
 
 import com.qisheng.chess.QishengChess;
 import com.qisheng.chess.block.ModBlocks;
-import dev.architectury.registry.registries.DeferredRegister;
-import dev.architectury.registry.registries.RegistrySupplier;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 
 /**
- * TileEntity 注册中心(Architectury API)
+ * TileEntity 注册中心（1.20.1 原生 {@link Registry}）。
  *
  * <p>v0.4 起所有棋盘方块共享同一个 {@link CChessTileEntity} 类型 —— 通过
  * {@link BlockEntityType.Builder#of(java.util.function.BiFunction, net.minecraft.world.level.block.Block...)}
@@ -19,16 +20,23 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
  *       BlockEntityType,所以同一个 tile entity 在 cchess / gomoku / go9 / go19
  *       四种方块上都能正常工作。</li>
  * </ul>
+ *
+ * <p><b>v0.4.22 起不再依赖 Architectury</b>:直接用 vanilla
+ * {@link Registry#register} 注册。
  */
-public class ModBlockEntities {
-    public static final DeferredRegister<BlockEntityType<?>> TILE_ENTITIES =
-            DeferredRegister.create(QishengChess.MOD_ID, net.minecraft.core.registries.Registries.BLOCK_ENTITY_TYPE);
+public final class ModBlockEntities {
+    private ModBlockEntities() {}
 
-    public static final RegistrySupplier<BlockEntityType<CChessTileEntity>> CCHESS =
-            TILE_ENTITIES.register("cchess", () ->
-                    BlockEntityType.Builder.of(CChessTileEntity::new,
-                            ModBlocks.CCHESS.get(),
-                            ModBlocks.GOMOKU.get(),
-                            ModBlocks.GO9.get(),
-                            ModBlocks.GO19.get()).build(null));
+    public static BlockEntityType<CChessTileEntity> CCHESS;
+
+    /** 必须在 {@link ModBlocks#register()} 之后调用。 */
+    public static void register() {
+        CCHESS = Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE,
+                new ResourceLocation(QishengChess.MOD_ID, "cchess"),
+                BlockEntityType.Builder.of(CChessTileEntity::new,
+                        ModBlocks.CCHESS,
+                        ModBlocks.GOMOKU,
+                        ModBlocks.GO9,
+                        ModBlocks.GO19).build(null));
+    }
 }

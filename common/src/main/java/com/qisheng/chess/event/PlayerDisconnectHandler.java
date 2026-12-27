@@ -7,7 +7,6 @@ import com.qisheng.chess.pvp.GameResult;
 import com.qisheng.chess.pvp.GameSession;
 import com.qisheng.chess.pvp.GameState;
 import com.qisheng.chess.pvp.SessionManager;
-import com.qisheng.chess.util.CChessUtil;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -28,8 +27,8 @@ import java.util.UUID;
  *   <li>Resolve the board the leaver sat at (dimension-aware {@link BoardKey})</li>
  *   <li>If the game was PLAYING, mark it finished with the survivor as winner and
  *       push the final position + a "you win by forfeit" popup to everyone watching</li>
- *   <li>Reset the board to WAITING with {@link CChessUtil#INIT} so two new players
- *       can start immediately</li>
+ *   <li>Reset the board to WAITING with the variant's initial state so two new
+ *       players can start immediately</li>
  *   <li>Evict <em>both</em> seats from {@code playerInGame}. The survivor must be
  *       evicted too: the stale mapping otherwise makes {@code joinGame} reject them
  *       from their own board ("你已在其它棋盘对局中") with no way to recover.</li>
@@ -114,19 +113,29 @@ public final class PlayerDisconnectHandler {
         // ---- Reset the board so it is immediately reusable ----
         UUID redId = session.getRedPlayer();
         UUID blackId = session.getBlackPlayer();
-        session.setState(GameState.WAITING);
-        session.setResult(GameResult.ONGOING);
-        session.setSdPlayer(0);
-        session.setSelectPoint(-1);
-        session.setRedPlayer(null);
-        session.setBlackPlayer(null);
-        session.getChessData().fromFen(CChessUtil.INIT);
-
-        sm.evictPlayer(id);
-        // The survivor keeps no claim on a board that was just reset.
-        if (survivorId != null) sm.evictPlayer(survivorId);
-        if (redId != null && !redId.equals(id) && !redId.equals(survivorId)) sm.evictPlayer(redId);
-        if (blackId != null && !blackId.equals(id) && !blackId.equals(survivorId)) sm.evictPlayer(blackId);
+        try {
+            session.setState(GameState.WAITING);
+            session.setResult(GameResult.ONGOING);
+            session.setSdPlayer(0);
+            session.setSelectPoint(-1);
+            session.setLastMoveSource(-1);
+            session.setLastMoveDest(-1);
+            session.setRedPlayer(null);
+            session.setBlackPlayer(null);
+            // C2: 用变体的初始状态复位,而非假定所有变种都是中国象棋。
+            // getChessData() 对非 Position 变种返回 null,直接 fromFen(INIT)
+            // 会抛 NPE 并中断后续 evictPlayer 与广播,造成状态与存档损坏。
+            session.setBoardState(session.getVariant().initialState());
+        } finally {
+            sm.evictPlayer(id);
+            // The survivor keeps no claim on a board that was just reset.
+            if (survivorId != null) sm.evictPlayer(survivorId);
+            if (redId != null && !redId.equals(id) && !redId.equals(survivorId)) sm.evictPlayer(redId);
+            if (blackId != null && !blackId.equals(id) && !blackId.equals(survivorId)) sm.evictPlayer(blackId);
+            // Fresh sync + roster must reach the survivor even if reset failed.
+            GameBroadcaster.broadcastSync(level, session, pos);
+            GameBroadcaster.broadcastRoster(level, session, pos);
+        }
 
         if (wasPlaying) {
             LOG.info("[qisheng] Player {} disconnected mid-game at {} ({}); survivor {} wins, board reset.",
@@ -136,9 +145,5 @@ public final class PlayerDisconnectHandler {
             LOG.info("[qisheng] Player {} left the waiting board at {} ({}).",
                     player.getName().getString(), pos, key.describe());
         }
-
-        // Fresh sync + roster: the survivor's GUI now shows an empty seat.
-        GameBroadcaster.broadcastSync(level, session, pos);
-        GameBroadcaster.broadcastRoster(level, session, pos);
     }
 }

@@ -149,5 +149,18 @@
   "qisheng.chess.variant.international": "国际象棋",
   "qisheng.chess.variant.gomoku": "五子棋",
   "qisheng.chess.variant.go9": "围棋 (9 路)",
-  "qisheng.chess.variant.go19": "围棋 (19 路)"
+  "qisheng.chess.variant.go19": "围棋 (19 路)",
+  "qisheng.chess.board.too_far": "离棋盘太远,请靠近后右键",
+  "qisheng.chess.board.invalid": "棋盘会话无效",
+  "qisheng.chess.join.started": "对局开始,你执 %1$s",
+  "qisheng.chess.join.other_joined": "%1$s 加入对局,执 %2$s",
+  "qisheng.chess.join.failed": "加入对局失败",
+  "qisheng.chess.takeover.took_red": "已接手红方空位",
+  "qisheng.chess.takeover.took_black": "已接手黑方空位",
+  "qisheng.chess.takeover.slot_open_red": "红方空位可接手",
+  "qisheng.chess.takeover.slot_open_black": "黑方空位可接手",
+  "qisheng.chess.spectator.joined": "已加入旁观",
+  "qisheng.chess.spectator.failed": "旁观失败",
+  "qisheng.chess.cmd.board.non_xiangqi": "当前棋盘为 %1$s,ASCII 视图仅支持中国象棋",
+  "qisheng.chess.cmd.no_permission": "无权限执行此操作(需为对局参与者或管理员)"
 }
